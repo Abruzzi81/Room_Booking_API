@@ -54,6 +54,18 @@ class ReservationsService {
 
     const startTime = new Date(data.startTime);
     const endTime = new Date(data.endTime);
+    const durationMs = endTime.getTime() - startTime.getTime();
+
+    const MIN_DURATION = 15 * 60 * 1000;
+    const MAX_DURATION = 8 * 60 * 60 * 1000;
+
+    if (durationMs < MIN_DURATION || durationMs > MAX_DURATION) {
+      throw new AppError(
+        'Invalid reservation duration',
+        400,
+        'VALIDATION_ERROR'
+      );
+    }
 
     if (
       Number.isNaN(startTime.getTime()) ||
@@ -75,10 +87,23 @@ class ReservationsService {
       );
     }
 
+    if (
+      !Number.isInteger(data.participants) ||
+      data.participants <= 0 ||
+      data.participants > room.capacity
+    ) {
+      throw new AppError(
+        'Invalid number of participants',
+        400,
+        'VALIDATION_ERROR'
+      );
+    }
+
     return this.reservationsRepository.createWithRoomLock({
       roomId: data.roomId,
       userId: Number(userId),
       title: data.title,
+      participants: data.participants,
       startTime,
       endTime
     });
@@ -115,7 +140,11 @@ class ReservationsService {
       );
     }
 
-    return this.reservationsRepository.updateStatus(id, 'CANCELLED');
+    return this.reservationsRepository.updateStatus(
+      id,
+      'CANCELLED',
+      this.now().toISOString()
+    );
   }
 }
 

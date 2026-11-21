@@ -6,6 +6,7 @@ const createReservationSchema = z.object({
   body: z.object({
     roomId: z.number().int().positive(),
     title: z.string().trim().min(3).max(200),
+    participants: z.number().int().positive(),
     startTime: z.string().datetime({ offset: true }),
     endTime: z.string().datetime({ offset: true })
   }).strict()

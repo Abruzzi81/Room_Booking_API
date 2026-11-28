@@ -12,10 +12,13 @@ const { authenticate } = require('./middleware/auth.middleware');
 
 const swaggerUi = require('swagger-ui-express');
 const swaggerDocument = require('./docs/swagger');
+const auditLogRoutes = require('./modules/audit-log/audit-log.routes');
+const registerEventListeners = require('./events/register-listeners');
 
 
 function createApp() {
   const app = express();
+  registerEventListeners();
 
   app.use(loggerMiddleware);
   app.use(express.json());
@@ -46,6 +49,7 @@ function createApp() {
   app.use('/api/buildings', buildingsRoutes);
 
   app.use('/api/auth', authRoutes);
+  app.use('/api/admin/audit-log', auditLogRoutes);
 
   // Obsługa nieistniejących ścieżek (404 w formacie JSON)
   app.use((req, res, next) => {

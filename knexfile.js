@@ -18,7 +18,7 @@ module.exports = {
 
   test: {
     client: 'pg',
-    connection: config.DATABASE_URL,
+    connection: process.env.TEST_DATABASE_URL || config.DATABASE_URL,
     migrations: {
       directory: './migrations',
     },

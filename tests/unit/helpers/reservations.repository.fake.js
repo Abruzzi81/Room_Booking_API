@@ -14,7 +14,7 @@ class ReservationsRepositoryFake {
     const conflict = this.reservations.some(r =>
       Number(r.roomId) === Number(data.roomId) && r.status !== 'CANCELLED' &&
       new Date(r.startTime) < new Date(data.endTime) &&
-      new Date(r.endTime) >= new Date(data.startTime)
+      new Date(r.endTime) > new Date(data.startTime)
     );
     if (conflict) {
       const ConflictError = require('../../../src/errors/conflict.error');

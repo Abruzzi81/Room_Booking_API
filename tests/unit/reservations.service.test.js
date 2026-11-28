@@ -108,3 +108,74 @@ describe('ReservationsService – cancelReservation', () => {
     await expect(service.cancelReservation(1, admin)).resolves.toMatchObject({ status: 'CANCELLED' });
   });
 });
+
+
+describe('ReservationsService – event publishing (Zadanie 4)', () => {
+  function setupWithEventBus({ reservations = [], rooms } = {}) {
+    const reservationsRepository = new ReservationsRepositoryFake(reservations);
+    const roomsRepository = new RoomsRepositoryFake(rooms);
+    const eventBus = { publish: jest.fn().mockResolvedValue(undefined) };
+    const service = new ReservationsService(
+      reservationsRepository,
+      roomsRepository,
+      () => new Date(NOW),
+      eventBus
+    );
+    return { service, eventBus };
+  }
+
+  test('publishes reservation.created after successful creation', async () => {
+    const { service, eventBus } = setupWithEventBus();
+    const created = await service.createReservation(createData(), user.id);
+
+    expect(eventBus.publish).toHaveBeenCalledTimes(1);
+    expect(eventBus.publish).toHaveBeenCalledWith('reservation.created', {
+      reservationId: created.id,
+      roomId: created.roomId,
+      userId: created.userId,
+      startTime: created.startTime,
+      endTime: created.endTime
+    });
+  });
+
+  test('does not publish reservation.created when creation fails', async () => {
+    const { service, eventBus } = setupWithEventBus({
+      reservations: [reservation()]
+    });
+
+    await expect(
+      service.createReservation(createData(90, 150), user.id)
+    ).rejects.toMatchObject({ code: 'RESERVATION_OVERLAP' });
+
+    expect(eventBus.publish).not.toHaveBeenCalled();
+  });
+
+  test('publishes reservation.cancelled once; repeated cancellation publishes nothing more', async () => {
+    const { service, eventBus } = setupWithEventBus({
+      reservations: [reservation()]
+    });
+
+    await service.cancelReservation(1, user);
+    await service.cancelReservation(1, user);
+
+    expect(eventBus.publish).toHaveBeenCalledTimes(1);
+    expect(eventBus.publish).toHaveBeenCalledWith('reservation.cancelled', {
+      reservationId: 1,
+      roomId: 1,
+      userId: owner,
+      cancelledBy: user.id,
+      cancelledByRole: user.role
+    });
+  });
+
+  test('does not publish reservation.cancelled when cancellation fails', async () => {
+    const { service, eventBus } = setupWithEventBus({
+      reservations: [reservation({ startTime: iso(-30), endTime: iso(60) })]
+    });
+
+    await expect(service.cancelReservation(1, user))
+      .rejects.toMatchObject({ code: 'RESERVATION_ALREADY_STARTED' });
+
+    expect(eventBus.publish).not.toHaveBeenCalled();
+  });
+});

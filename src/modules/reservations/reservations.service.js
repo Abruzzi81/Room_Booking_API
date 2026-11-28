@@ -2,12 +2,14 @@
 const ConflictError = require('../../errors/conflict.error');
 const AppError = require('../../errors/app.error');
 const NotFoundError = require('../../errors/not-found.error');
+const defaultEventBus = require('../../events/event-bus');
 
 class ReservationsService {
-  constructor(reservationsRepository, roomsRepository, now = () => new Date()) {
+  constructor(reservationsRepository, roomsRepository, now = () => new Date(), eventBus = defaultEventBus) {
     this.reservationsRepository = reservationsRepository;
     this.roomsRepository = roomsRepository;
     this.now = now;
+    this.eventBus = eventBus;
   }
 
   async getAllReservations(query = {}, currentUser) {
@@ -99,7 +101,7 @@ class ReservationsService {
       );
     }
 
-    return this.reservationsRepository.createWithRoomLock({
+    const created = await this.reservationsRepository.createWithRoomLock({
       roomId: data.roomId,
       userId: Number(userId),
       title: data.title,
@@ -107,6 +109,17 @@ class ReservationsService {
       startTime,
       endTime
     });
+
+    // createWithRoomLock resolves only after its transaction has committed.
+    await this.eventBus.publish('reservation.created', {
+      reservationId: created.id,
+      roomId: created.roomId,
+      userId: created.userId,
+      startTime: created.startTime,
+      endTime: created.endTime
+    });
+
+    return created;
   }
 
   async cancelReservation(id, currentUser) {
@@ -140,11 +153,23 @@ class ReservationsService {
       );
     }
 
-    return this.reservationsRepository.updateStatus(
+    const cancelled = await this.reservationsRepository.updateStatus(
       id,
       'CANCELLED',
       this.now().toISOString()
     );
+
+    // Publish only after the status update succeeds. The early return above
+    // keeps repeated (idempotent) cancellations from publishing again.
+    await this.eventBus.publish('reservation.cancelled', {
+      reservationId: cancelled.id,
+      roomId: cancelled.roomId,
+      userId: cancelled.userId,
+      cancelledBy: Number(currentUser.id),
+      cancelledByRole: currentUser.role
+    });
+
+    return cancelled;
   }
 }
 

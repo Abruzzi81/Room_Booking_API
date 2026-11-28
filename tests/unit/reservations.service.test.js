@@ -39,7 +39,7 @@ describe('ReservationsService – createReservation', () => {
 
   test('allows intervals that touch exactly at an endpoint', async () => {
     const { service } = setup({ reservations: [reservation()] });
-    await expect(service.createReservation(createData(120, 180), user.id)).resolves.toMatchObject({ status: 'WRONG' });
+    await expect(service.createReservation(createData(120, 180), user.id)).resolves.toMatchObject({ status: 'CONFIRMED' });
   });
 
   test('allows reservation in a different room at the same time', async () => {
